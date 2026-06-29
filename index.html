@@ -163,6 +163,7 @@ html, body {
 .stat-val { font-size: 1.3rem; font-weight: 700; color: var(--text); }
 .stat-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
 .gchart-wrapper { width: 100%; height: 160px; }
+.chart-title { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
 
 /* ── Spinner / Empty ────────────────────────────────────────────────────────── */
 .spinner-wrap { text-align: center; padding: 60px 20px; }
@@ -324,12 +325,13 @@ function render(data) {
     html += '<div class="card">';
     html += '<div class="card-header"><span class="day-icon">' + d.icon + '</span><h3>' + d.label + '</h3></div>';
     html += '<div class="card-body">';
-    if (esercizi.length === 0) {
+    var blocks = flatToBlocks(esercizi);
+    if (blocks.length === 0) {
       html += '<div class="empty-day">Nessun esercizio programmato</div>';
     } else {
-      for (var i = 0; i < esercizi.length; i += 2) {
-        html += renderBlocco(esercizi, i, Math.floor(i/2) + 1);
-      }
+      blocks.forEach(function(block, idx) {
+        html += renderBlocco(block, idx + 1);
+      });
     }
     html += '</div></div>';
   });
@@ -348,14 +350,12 @@ function render(data) {
     html += '<div class="section-title">📈 I tuoi progressi</div>';
     var last = weeklyMetriche[weeklyMetriche.length - 1];
     html += '<div class="stat-row">' +
-      statCard(Number(last.volume_tot || 0).toLocaleString('it'), 'Volume settimanale (rip)') +
-      statCard(Number(last.intensita_media || 0).toFixed(1), 'Intensità media (kg)') +
+      statCard(Number(last.volume_tot || 0).toLocaleString('it'), 'Volume rip. (sett. corrente)') +
+      statCard(Number(last.volume_serie_tot || 0).toLocaleString('it'), 'Serie totali') +
       statCard(last.n_esercizi || 0, 'Esercizi') +
     '</div>';
-    html += '<div class="card"><div class="card-body">' +
-      '<div style="font-size:.8rem;color:#909090;margin-bottom:4px">Volume settimanale (rip)</div>' +
-      '<div id="gchart-vol" class="gchart-wrapper"></div>' +
-    '</div></div>';
+    html += chartCard('gchart-vol', 'Volume ripetizioni per settimana');
+    html += chartCard('gchart-serie', 'Serie totali per settimana');
   }
 
   html += '<div class="footer">Scheda preparata da <b>Motion Lab</b> Sport &amp; Health</div>';
@@ -363,9 +363,9 @@ function render(data) {
 
   if (weeklyMetriche.length > 0) {
     google.charts.setOnLoadCallback(function() {
-      var labels  = weeklyMetriche.map(function(m) { return 'S' + m.settimana; });
-      var volumes = weeklyMetriche.map(function(m) { return Number(m.volume_tot) || 0; });
-      drawChart('gchart-vol', labels, volumes, '#2878c0', 'bar');
+      var labels = weeklyMetriche.map(function(m) { return 'S' + m.settimana; });
+      drawChart('gchart-vol',   labels, weeklyMetriche.map(function(m) { return Number(m.volume_tot) || 0; }),       '#e94560', 'bar');
+      drawChart('gchart-serie', labels, weeklyMetriche.map(function(m) { return Number(m.volume_serie_tot) || 0; }), '#fdcb6e', 'bar');
     });
   }
 }
@@ -374,38 +374,53 @@ function aggregaPerSettimana(metriche) {
   var byWeek = {};
   metriche.forEach(function(m) {
     var s = m.settimana;
-    if (!byWeek[s]) byWeek[s] = { settimana: s, volume_tot: 0, n_esercizi: 0, intensitaSum: 0, intensitaN: 0 };
-    byWeek[s].volume_tot += Number(m.volume_tot) || 0;
-    byWeek[s].n_esercizi += Number(m.n_esercizi) || 0;
-    if (Number(m.intensita_media) > 0) {
-      byWeek[s].intensitaSum += Number(m.intensita_media);
-      byWeek[s].intensitaN++;
-    }
+    if (!byWeek[s]) byWeek[s] = { settimana: s, volume_tot: 0, volume_serie_tot: 0, n_esercizi: 0 };
+    byWeek[s].volume_tot       += Number(m.volume_tot) || 0;
+    byWeek[s].volume_serie_tot += Number(m.volume_serie_tot) || 0;
+    byWeek[s].n_esercizi       += Number(m.n_esercizi) || 0;
   });
   return Object.keys(byWeek)
     .map(function(k) { return byWeek[k]; })
-    .sort(function(a, b) { return a.settimana - b.settimana; })
-    .map(function(w) {
-      return {
-        settimana: w.settimana,
-        volume_tot: w.volume_tot,
-        n_esercizi: w.n_esercizi,
-        intensita_media: w.intensitaN > 0 ? Math.round(w.intensitaSum / w.intensitaN * 10) / 10 : 0
-      };
-    });
+    .sort(function(a, b) { return a.settimana - b.settimana; });
 }
 
-function renderBlocco(esercizi, start, num) {
-  var e1 = esercizi[start];
-  var e2 = esercizi[start + 1];
-  var html = '<div class="blocco"><div class="blocco-label">Blocco ' + num + (e2 ? ' — Superset' : '') + '</div>';
-  html += renderEsercizio(e1);
-  if (e2) {
+// Usa l'ordine encoding del gestionale per distinguere singoli da superset:
+// ordine dispari = primo (o unico) esercizio del blocco;
+// ordine pari consecutivo al precedente = secondo esercizio del superset.
+function flatToBlocks(flat) {
+  var blocks = [];
+  var i = 0;
+  while (i < flat.length) {
+    var e1 = flat[i];
+    var e2 = flat[i + 1];
+    if (e2 && Number(e2.ordine) === Number(e1.ordine) + 1) {
+      blocks.push({ tipo: 'superset', items: [e1, e2] });
+      i += 2;
+    } else {
+      blocks.push({ tipo: 'singolo', items: [e1] });
+      i += 1;
+    }
+  }
+  return blocks;
+}
+
+function renderBlocco(block, num) {
+  var label = 'Blocco ' + num + (block.tipo === 'superset' ? ' — Superset' : '');
+  var html = '<div class="blocco"><div class="blocco-label">' + label + '</div>';
+  html += renderEsercizio(block.items[0]);
+  if (block.tipo === 'superset' && block.items[1]) {
     html += '<div class="superset-sep">⇅ superset</div>';
-    html += renderEsercizio(e2);
+    html += renderEsercizio(block.items[1]);
   }
   html += '</div>';
   return html;
+}
+
+function chartCard(id, title) {
+  return '<div class="card"><div class="card-body">' +
+    '<div class="chart-title">' + title + '</div>' +
+    '<div id="' + id + '" class="gchart-wrapper"></div>' +
+  '</div></div>';
 }
 
 function renderEsercizio(e) {
@@ -448,8 +463,8 @@ function drawChart(id, labels, values, color, type) {
     colors: [color],
     legend: { position: 'none' },
     chartArea: { width: '88%', height: '72%', top: 8 },
-    hAxis: { textStyle: { color: '#909090', fontSize: 10 }, gridlines: { color: 'transparent' } },
-    vAxis: { textStyle: { color: '#909090', fontSize: 10 }, gridlines: { color: 'rgba(255,255,255,0.06)' }, minValue: 0 },
+    hAxis: { textStyle: { color: '#8babc8', fontSize: 10 }, gridlines: { color: 'transparent' } },
+    vAxis: { textStyle: { color: '#8babc8', fontSize: 10 }, gridlines: { color: 'rgba(255,255,255,0.06)' }, minValue: 0 },
     bar: { groupWidth: '65%' }
   };
   var chart = type === 'bar'
