@@ -13,12 +13,12 @@
 *,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --primary:  #0f0f0f;
-  --accent:   #e8423a;
-  --surface:  #1a1a1a;
-  --surface2: #252525;
+  --primary:  #08192e;
+  --accent:   #2878c0;
+  --surface:  #0e2442;
+  --surface2: #163259;
   --text:     #f0f0f0;
-  --muted:    #909090;
+  --muted:    #8babc8;
   --success:  #00b894;
   --r:        12px;
 }
@@ -96,7 +96,7 @@ html, body {
   overflow: hidden;
 }
 .blocco-label {
-  background: rgba(232,66,58,0.12);
+  background: rgba(40,120,192,0.12);
   color: var(--accent);
   font-size: 10px;
   font-weight: 700;
@@ -188,9 +188,80 @@ html, body {
   margin-top: 24px;
 }
 .footer b { color: var(--accent); }
+
+/* ── Kg editabile ───────────────────────────────────────────────────────────── */
+.param.param-edit { padding: 2px 10px 2px 6px; display: flex; align-items: center; gap: 3px; }
+.kg-edit {
+  width: 44px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid rgba(255,255,255,0.25);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  padding: 0 2px;
+  -moz-appearance: textfield;
+}
+.kg-edit::-webkit-outer-spin-button,
+.kg-edit::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.kg-edit:focus { border-bottom-color: var(--accent); }
+
+/* ── Nota editabile ─────────────────────────────────────────────────────────── */
+.note-edit-wrap { margin-top: 6px; }
+.note-edit {
+  width: 100%;
+  background: none;
+  border: none;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-style: italic;
+  outline: none;
+  padding: 2px 0;
+}
+.note-edit::placeholder { color: rgba(139,171,200,0.35); }
+.note-edit:focus { border-bottom-color: var(--accent); color: var(--text); font-style: normal; }
+
+/* ── Bottone salva ──────────────────────────────────────────────────────────── */
+.save-btn {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  border-radius: var(--r);
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin: 4px 0 20px;
+  transition: opacity 0.15s;
+}
+.save-btn:active { opacity: 0.82; }
+.save-btn:disabled { opacity: 0.4; pointer-events: none; }
+
+/* ── Toast ──────────────────────────────────────────────────────────────────── */
+#toast {
+  position: fixed;
+  top: 20px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 999;
+  padding: 10px 22px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+}
+#toast.success { background: var(--success); color: #fff; }
+#toast.error   { background: #e8423a; color: #fff; }
 </style>
 </head>
 <body>
+<div id="toast"></div>
 
 <div class="header">
   <div class="logo-badge"><img src="data:image/png;base64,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" alt="Motion Lab"></div>
@@ -204,7 +275,7 @@ html, body {
 <script>
 // ─── CONFIGURAZIONE ────────────────────────────────────────────────────────────
 // Incolla qui l'URL della tua Web App GAS (quello che finisce con /exec)
-var GAS_URL = 'https://script.google.com/macros/s/AKfycbzibS5hAtHRLAUd0XERFmm1s9JdvSLdwrxueC-zXP9eQ2eMO-CBNxKfsRTHhFsJlP1y/exec';
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbyj_s9J3ofbCaEv5mgPg3o83DSjCDZ1eIBKh8Xsh2u6eNg4PEEz3u0HwOOxvdEjTI-Z/exec';
 // ──────────────────────────────────────────────────────────────────────────────
 
 google.charts.load('current', { packages: ['corechart'] });
@@ -235,6 +306,8 @@ function render(data) {
     'La tua scheda<strong>' + esc(nome.trim()) + '</strong>';
   document.title = 'Motion Lab — ' + nome.trim();
 
+  window._settimana = data.settimana || 1;
+
   var scheda = data.scheda || {};
   var days = [
     { key: 'giorno1', label: 'Giorno 1', icon: '1️⃣' },
@@ -242,7 +315,7 @@ function render(data) {
     { key: 'giorno3', label: 'Giorno 3', icon: '3️⃣' }
   ];
 
-  var html = '<div class="sett-badge">📅 Settimana ' + (data.settimana || 1) + '</div>';
+  var html = '<div class="sett-badge">📅 Settimana ' + window._settimana + '</div>';
 
   // Scheda
   html += '<div class="section-title">📋 Scheda allenamento</div>';
@@ -260,6 +333,8 @@ function render(data) {
     }
     html += '</div></div>';
   });
+
+  html += '<button id="save-btn" class="save-btn" onclick="salvaEdits()">Salva modifiche</button>';
 
   // Progressi — METRICHE ha una riga per giorno allenato: aggrego per settimana
   // (un atleta può allenarsi più giorni nella stessa settimana, il totale
@@ -290,7 +365,7 @@ function render(data) {
     google.charts.setOnLoadCallback(function() {
       var labels  = weeklyMetriche.map(function(m) { return 'S' + m.settimana; });
       var volumes = weeklyMetriche.map(function(m) { return Number(m.volume_tot) || 0; });
-      drawChart('gchart-vol', labels, volumes, '#e8423a', 'bar');
+      drawChart('gchart-vol', labels, volumes, '#2878c0', 'bar');
     });
   }
 }
@@ -335,17 +410,25 @@ function renderBlocco(esercizi, start, num) {
 
 function renderEsercizio(e) {
   if (!e) return '';
+  var eid = esc(String(e.esercizio_id || ''));
   var params = '';
   if (e.serie)    params += '<div class="param"><strong>' + esc(String(e.serie)) + '</strong> serie</div>';
   if (e.reps)     params += '<div class="param"><strong>' + esc(String(e.reps)) + '</strong> reps</div>';
-  if (e.kg)       params += '<div class="param"><strong>' + esc(String(e.kg)) + '</strong> kg</div>';
+  // kg sempre editabile
+  params += '<div class="param param-edit">' +
+    '<input class="kg-edit" data-eid="' + eid + '" data-field="kg" type="text" inputmode="decimal" ' +
+    'value="' + esc(String(e.kg || '')) + '" placeholder="—"> kg</div>';
   if (e.rpe)      params += '<div class="param">RPE <strong>' + esc(String(e.rpe)) + '</strong></div>';
   if (e.recupero) params += '<div class="param">Rec. <strong>' + esc(String(e.recupero)) + '</strong></div>';
+  // nota sempre editabile
+  var noteHtml = '<div class="note-edit-wrap">' +
+    '<input class="note-edit" data-eid="' + eid + '" data-field="note" type="text" ' +
+    'value="' + esc(e.note || '') + '" placeholder="Aggiungi nota…"></div>';
   return '<div class="esercizio">' +
     '<div class="esercizio-nome">' + esc(e.nome_esercizio || '—') + '</div>' +
     (e.muscolo_target ? '<div class="esercizio-muscolo">' + esc(e.muscolo_target.replace(/_/g,' ')) + '</div>' : '') +
     (params ? '<div class="esercizio-params">' + params + '</div>' : '') +
-    (e.note ? '<div class="esercizio-note">' + esc(e.note) + '</div>' : '') +
+    noteHtml +
   '</div>';
 }
 
@@ -382,6 +465,57 @@ function esc(s) {
 function showError(title, msg) {
   document.getElementById('app').innerHTML =
     '<div class="error-msg"><div class="icon">⚠️</div><h3>' + title + '</h3><p style="margin-top:8px">' + msg + '</p></div>';
+}
+
+function salvaEdits() {
+  var inputs = document.querySelectorAll('[data-eid]');
+  var editMap = {};
+  inputs.forEach(function(inp) {
+    var eid = inp.getAttribute('data-eid');
+    var field = inp.getAttribute('data-field');
+    if (!eid) return;
+    if (!editMap[eid]) editMap[eid] = { esercizio_id: eid };
+    editMap[eid][field] = inp.value;
+  });
+  var edits = [];
+  for (var eid in editMap) {
+    if (editMap.hasOwnProperty(eid)) edits.push(editMap[eid]);
+  }
+  if (edits.length === 0) { showToast('Nessuna modifica da salvare', 'error'); return; }
+
+  var btn = document.getElementById('save-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Salvataggio…'; }
+
+  var s = document.createElement('script');
+  s.src = GAS_URL
+    + '?atleta=' + encodeURIComponent(atletaId)
+    + '&action=salva'
+    + '&settimana=' + encodeURIComponent(window._settimana || 1)
+    + '&data=' + encodeURIComponent(JSON.stringify(edits))
+    + '&callback=onSalvaResult';
+  s.onerror = function() {
+    showToast('Errore di rete', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Salva modifiche'; }
+  };
+  document.head.appendChild(s);
+}
+
+function onSalvaResult(result) {
+  var btn = document.getElementById('save-btn');
+  if (btn) { btn.disabled = false; btn.textContent = 'Salva modifiche'; }
+  if (result && result.success) {
+    showToast('Modifiche salvate!', 'success');
+  } else {
+    showToast((result && result.error) || 'Errore nel salvataggio', 'error');
+  }
+}
+
+function showToast(msg, type) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type || '';
+  t.style.display = 'block';
+  setTimeout(function() { t.style.display = 'none'; }, 3000);
 }
 </script>
 </body>
